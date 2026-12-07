@@ -144,6 +144,7 @@ pub struct BusStatus {
 }
 
 /// Reads `org.a11y.Status` from a session bus. Like [`bus_address`], it never starts a launcher.
+/// A launcher without `ScreenReaderEnabled` reports no screen reader.
 pub async fn bus_status(session_bus: &str) -> Result<BusStatus, A11yError> {
     let conn = open(session_bus, DEFAULT_CALL_TIMEOUT).await?;
     require_owner(&conn).await?;
@@ -151,8 +152,29 @@ pub async fn bus_status(session_bus: &str) -> Result<BusStatus, A11yError> {
         .cache_properties(zbus::proxy::CacheProperties::No)
         .build()
         .await?;
+    let screen_reader = match status.screen_reader_enabled().await {
+        Ok(on) => on,
+        Err(zbus::Error::MethodError(..) | zbus::Error::FDO(_)) => false,
+        Err(e) => return Err(e.into()),
+    };
     Ok(BusStatus {
         enabled: status.is_enabled().await?,
-        screen_reader: status.screen_reader_enabled().await?,
+        screen_reader,
     })
+}
+
+/// Writes `org.a11y.Status` on a session bus. at-spi2-core 2.62 dropped `ScreenReaderEnabled`,
+/// so a screen reader fails there, and leaving it off writes nothing.
+pub async fn set_bus_status(session_bus: &str, wanted: BusStatus) -> Result<(), A11yError> {
+    let conn = open(session_bus, DEFAULT_CALL_TIMEOUT).await?;
+    require_owner(&conn).await?;
+    let status = StatusProxy::builder(&conn)
+        .cache_properties(zbus::proxy::CacheProperties::No)
+        .build()
+        .await?;
+    status.set_is_enabled(wanted.enabled).await?;
+    if wanted.screen_reader {
+        status.set_screen_reader_enabled(true).await?;
+    }
+    Ok(())
 }

@@ -51,6 +51,7 @@ pub use aliases::{Aliases, MAX_ALIASES};
 pub use block_on::block_on;
 pub use client::{
     A11y, AppInfo, BUS_NAME, BusStatus, DEFAULT_CALL_TIMEOUT, FrameInfo, bus_address, bus_status,
+    set_bus_status,
 };
 pub use error::A11yError;
 pub use id::{NodeRef, PATH_PREFIX, REGISTRY, ROOT_PATH};

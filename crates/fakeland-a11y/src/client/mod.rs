@@ -13,4 +13,6 @@ mod tree;
 mod walk;
 
 pub use apps::{AppInfo, FrameInfo};
-pub use connect::{A11y, BUS_NAME, BusStatus, DEFAULT_CALL_TIMEOUT, bus_address, bus_status};
+pub use connect::{
+    A11y, BUS_NAME, BusStatus, DEFAULT_CALL_TIMEOUT, bus_address, bus_status, set_bus_status,
+};
