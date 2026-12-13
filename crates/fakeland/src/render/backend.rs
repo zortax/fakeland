@@ -5,7 +5,7 @@ use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::allocator::{Format, Fourcc};
 use smithay::backend::drm::DrmDeviceFd;
 use smithay::backend::renderer::pixman::PixmanRenderer;
-use smithay::backend::renderer::{ImportDma, ImportMemWl};
+use smithay::backend::renderer::{ImportDma, ImportMemWl, Renderer};
 use smithay::reexports::wayland_protocols::wp::linux_dmabuf::zv1::server::zwp_linux_dmabuf_feedback_v1::TrancheFlags;
 use smithay::reexports::wayland_server::protocol::wl_shm;
 use smithay::wayland::dmabuf::{DmabufFeedback, DmabufFeedbackBuilder};
@@ -141,9 +141,13 @@ impl RenderBackend {
     /// Imports a dmabuf to check that the renderer can sample it.
     pub fn import_dmabuf(&mut self, dmabuf: &Dmabuf) -> bool {
         match self {
-            Self::Gles(d) => d
-                .renderer()
-                .is_some_and(|r| r.import_dmabuf(dmabuf, None).is_ok()),
+            // The renderer keeps each import until a cache cleanup. A cleanup runs after a render,
+            // and a resize storm imports many buffers between renders. So each import starts with
+            // a cleanup.
+            Self::Gles(d) => d.renderer().is_some_and(|r| {
+                let _ = r.cleanup_texture_cache();
+                r.import_dmabuf(dmabuf, None).is_ok()
+            }),
             Self::Pixman(r) => r.import_dmabuf(dmabuf, None).is_ok(),
         }
     }
